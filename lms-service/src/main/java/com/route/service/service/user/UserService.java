@@ -1,5 +1,5 @@
 
-package com.route.service.service;
+package com.route.service.service.user;
 
 import com.route.service.dto.login.LoginRequest;
 import com.route.service.dto.login.LoginResponse;
@@ -10,26 +10,50 @@ import com.route.service.enums.UserRole;
 import com.route.service.repository.UserRepository;
 import com.route.service.service.security.JwtService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
-public class UserService {
+public class UserService implements UserDetailsService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
-    public UserService(UserRepository userRepository,
-                       PasswordEncoder passwordEncoder,
-                       JwtService jwtService
-                        ) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
+
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String email)
+            throws UsernameNotFoundException {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("User not found")
+                );
+
+        return org.springframework.security.core.userdetails.User.builder()
+                .username(user.getEmail())
+                .password(user.getPassword())
+                .authorities(new SimpleGrantedAuthority(
+                        "ROLE_" + user.getRole().name()
+                ))
+                .build();
     }
 
     public Optional<User> findByEmail(String email) {
@@ -79,7 +103,10 @@ public class UserService {
                         "Invalid email or password"
                 ));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(
+                request.getPassword(),
+                user.getPassword())) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Invalid email or password"
@@ -89,6 +116,7 @@ public class UserService {
         String token = jwtService.generateToken(user);
 
         LoginResponse response = new LoginResponse();
+
         response.setAccessToken(token);
         response.setTokenType("Bearer");
         response.setExpiresIn(3600);
