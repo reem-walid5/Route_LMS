@@ -96,14 +96,40 @@ public class SecurityConfig {
 
                 .authenticationProvider(authenticationProvider)
 
+
                 .authorizeHttpRequests(auth -> auth
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login"
                         ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/courses",
+                                "/api/v1/lessons"
+                        ).hasAnyRole("INSTRUCTOR", "ADMIN")
+
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/v1/courses/**",
+                                "/api/v1/lessons/**"
+                        ).hasAnyRole("INSTRUCTOR", "ADMIN")
+
+
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/v1/courses/**",
+                                "/api/v1/lessons/**"
+                        ).hasAnyRole("INSTRUCTOR", "ADMIN")
+
+
+
                         .anyRequest().authenticated()
                 )
+
 
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt

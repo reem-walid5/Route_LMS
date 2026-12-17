@@ -2,6 +2,7 @@ package com.route.service.controller;
 
 
 import com.route.service.dto.course.CreateCourseRequest;
+import com.route.service.dto.course.UpdateCourseRequest;
 import com.route.service.entity.Course;
 import com.route.service.service.course.CourseService;
 import jakarta.validation.Valid;
@@ -37,6 +38,23 @@ public class CourseController {
         return ResponseEntity.status(HttpStatus.OK).body(courseService.getCourseById(id));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Course> updateCourse(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCourseRequest request) {
+
+        Course updatedCourse = courseService.updateCourse(id, request);
+
+        return ResponseEntity.ok(updatedCourse);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCourse(@PathVariable Long id) {
+
+        courseService.deleteCourse(id);
+
+        return ResponseEntity.noContent().build();
+    }
 
 
 }
