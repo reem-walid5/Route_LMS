@@ -6,12 +6,12 @@ import com.route.service.dto.course.UpdateCourseRequest;
 import com.route.service.entity.Course;
 import com.route.service.entity.Tag;
 import com.route.service.entity.User;
+import com.route.service.enums.CourseStatus;
 import com.route.service.enums.UserRole;
 import com.route.service.repository.CourseRepository;
 import com.route.service.repository.LessonRepository;
 import com.route.service.repository.TagRepository;
 import com.route.service.repository.UserRepository;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -125,6 +125,13 @@ public class CourseService {
 
         checkCourseOwnership(course);
 
+        if (course.getStatus() == CourseStatus.ARCHIVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Archived course cannot be updated"
+            );
+        }
+
         if (courseRepository.existsByTitleAndIdNot(request.getTitle(), id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -175,6 +182,60 @@ public class CourseService {
 
         return courseRepository.save(course);
     }
+
+    //    publish course
+    public Course publishCourse(Long id) {
+        Course course = courseRepository.findById(id)
+                .orElseThrow(
+                        () -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Course not found"
+                        )
+                );
+        checkCourseOwnership(course);
+        if (course.getStatus() != CourseStatus.DRAFT) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only draft courses can be published"
+            );
+        }
+        if (!lessonRepository.existsByCourseId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Course must have at least one lesson before publishing"
+            );
+        }
+
+        course.setStatus(CourseStatus.PUBLISHED);
+        course.setUpdatedAt(LocalDateTime.now());
+
+        return courseRepository.save(course);
+
+    }
+
+    //Archive course
+
+    public Course archiveCourse(Long id) {
+        Course course = courseRepository.findById(id)
+                .orElseThrow(
+                        ()->new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Course not found"
+                        )
+                );
+        checkCourseOwnership(course);
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only published courses can be archived"
+            );
+        }
+
+        course.setStatus(CourseStatus.ARCHIVED);
+        course.setUpdatedAt(LocalDateTime.now());
+        return courseRepository.save(course);
+    }
+
 
     // Delete Course
     public void deleteCourse(Long id) {

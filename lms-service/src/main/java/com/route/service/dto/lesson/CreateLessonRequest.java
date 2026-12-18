@@ -1,3 +1,4 @@
+
 package com.route.service.dto.lesson;
 
 import jakarta.validation.constraints.Min;
@@ -23,7 +24,4 @@ public class CreateLessonRequest {
     @NotNull
     @Min(1)
     private Integer durationMinutes;
-
-    @NotNull
-    private Long courseId;
 }

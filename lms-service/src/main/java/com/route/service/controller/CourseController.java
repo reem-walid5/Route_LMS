@@ -21,6 +21,8 @@ public class CourseController {
         this.courseService = courseService;
     }
 
+
+    // create course
     @PostMapping
     public ResponseEntity<Course> createCourse(
            @Valid @RequestBody CreateCourseRequest request) {
@@ -28,16 +30,22 @@ public class CourseController {
         return new ResponseEntity<>(course, HttpStatus.CREATED);
     }
 
+
+    // all courses
     @GetMapping
     public ResponseEntity<List<Course>> getAllCourses() {
         return ResponseEntity.status(HttpStatus.OK).body(courseService.getAllCourses());
     }
 
+
+    // course by id
     @GetMapping("/{id}")
     public ResponseEntity<Course> getCourseById(@PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.OK).body(courseService.getCourseById(id));
     }
 
+
+    // update course
     @PutMapping("/{id}")
     public ResponseEntity<Course> updateCourse(
             @PathVariable Long id,
@@ -48,12 +56,31 @@ public class CourseController {
         return ResponseEntity.ok(updatedCourse);
     }
 
+    // delete course
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCourse(@PathVariable Long id) {
 
         courseService.deleteCourse(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    // publish course
+    @PatchMapping("/{id}/publish")
+    public ResponseEntity<Course> publishCourse(@PathVariable Long id) {
+
+        Course publishedCourse = courseService.publishCourse(id);
+
+        return ResponseEntity.ok(publishedCourse);
+    }
+
+    // archive course
+    @PatchMapping("/{id}/archive")
+    public ResponseEntity<Course> archiveCourse(@PathVariable Long id) {
+
+        Course archivedCourse = courseService.archiveCourse(id);
+
+        return ResponseEntity.ok(archivedCourse);
     }
 
 

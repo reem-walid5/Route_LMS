@@ -9,6 +9,10 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 
     List<Lesson> findByCourseIdOrderByOrderIndex(Long courseId);
     boolean existsByCourseId(Long courseId);
-
-    Long id(long id);
+    boolean existsByCourseIdAndOrderIndex(Long courseId, Integer orderIndex);
+    boolean existsByCourseIdAndOrderIndexAndIdNot(
+            Long courseId,
+            Integer orderIndex,
+            Long id
+    );
 }
