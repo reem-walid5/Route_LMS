@@ -3,9 +3,14 @@ package com.route.service.service.course;
 
 import com.route.service.dto.course.CreateCourseRequest;
 import com.route.service.dto.course.UpdateCourseRequest;
+import com.route.service.dto.course.CourseListItemResponse;
+import com.route.service.dto.course.CourseListResponse;
+import com.route.service.dto.lesson.LessonDetailsResponse;
+import com.route.service.dto.course.CourseDetailsResponse;
 import com.route.service.entity.Course;
 import com.route.service.entity.Tag;
 import com.route.service.entity.User;
+import com.route.service.enums.CourseLevel;
 import com.route.service.enums.CourseStatus;
 import com.route.service.enums.UserRole;
 import com.route.service.repository.CourseRepository;
@@ -13,6 +18,10 @@ import com.route.service.repository.LessonRepository;
 import com.route.service.repository.TagRepository;
 import com.route.service.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,7 +29,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class CourseService {
@@ -93,27 +104,177 @@ public class CourseService {
                 );
             }
 
-            course.setTags(tags);
+            course.setTags(new HashSet<>(tags));
         }
 
         return courseRepository.save(course);
     }
 
+
+    private static final Set<String> SORT_FIELDS = Set.of("title", "newest");
+
     // Get All Courses
-    public List<Course> getAllCourses() {
-        return courseRepository.findAll();
+    public CourseListResponse getAllCourses(
+            int size,
+            int page,
+            String sort,
+            String q,
+            CourseLevel level,
+            String tag
+    ) {
+
+        Page<Course> courses = getCoursesPage(
+                size, page, sort, q, level, tag
+        );
+
+        List<CourseListItemResponse> items = courses.map(course -> {
+
+            CourseListItemResponse response = new CourseListItemResponse();
+
+            response.setId(course.getId());
+            response.setTitle(course.getTitle());
+            response.setDescription(course.getDescription());
+            response.setLevel(course.getLevel());
+
+            return response;
+
+        }).getContent();
+
+        return new CourseListResponse(
+                items,
+                courses.getNumber(),
+                courses.getSize(),
+                courses.getTotalElements(),
+                courses.getTotalPages()
+        );
     }
+
+
+    // Get Courses
+    private Page<Course> getCoursesPage(
+            int size,
+            int page,
+            String sort,
+            String q,
+            CourseLevel level,
+            String tag
+    ) {
+
+        Pageable pageable = PageRequest.of(page, size, getSort(sort));
+
+        q = (q == null || q.isBlank()) ? null : q.trim();
+        tag = (tag == null || tag.isBlank()) ? null : tag.trim();
+
+        CourseStatus status = CourseStatus.PUBLISHED;
+
+        if (q != null && level != null && tag != null) {
+            return courseRepository
+                    .findByStatusAndLevelAndTitleContainingIgnoreCaseAndTags_NameIgnoreCase(
+                            status, level, q, tag, pageable);
+        }
+
+        if (q != null && level != null) {
+            return courseRepository
+                    .findByStatusAndLevelAndTitleContainingIgnoreCase(
+                            status, level, q, pageable);
+        }
+
+        if (q != null && tag != null) {
+            return courseRepository
+                    .findByStatusAndTitleContainingIgnoreCaseAndTags_NameIgnoreCase(
+                            status, q, tag, pageable);
+        }
+
+        if (level != null && tag != null) {
+            return courseRepository
+                    .findByStatusAndLevelAndTags_NameIgnoreCase(
+                            status, level, tag, pageable);
+        }
+
+        if (q != null) {
+            return courseRepository
+                    .findByStatusAndTitleContainingIgnoreCase(status, q, pageable);
+        }
+
+        if (level != null) {
+            return courseRepository
+                    .findByStatusAndLevel(status, level, pageable);
+        }
+
+        if (tag != null) {
+            return courseRepository
+                    .findByStatusAndTags_NameIgnoreCase(status, tag, pageable);
+        }
+
+        return courseRepository.findByStatus(status, pageable);
+    }
+
+
+    private Sort getSort(String sort) {
+
+        if (sort == null || !SORT_FIELDS.contains(sort.toLowerCase())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Sort must be title or newest"
+            );
+        }
+
+        if (sort.equalsIgnoreCase("title")) {
+            return Sort.by(Sort.Direction.ASC, "title")
+                    .and(Sort.by("id"));
+        }
+
+        return Sort.by(Sort.Direction.DESC, "createdAt")
+                .and(Sort.by("id"));
+    }
+
 
     // Get Course By ID
-    public Course getCourseById(Long id) {
+    public CourseDetailsResponse getCourseById(Long id) {
 
-        return courseRepository.findById(id)
+        Course course = courseRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Course not found"
+                        HttpStatus.NOT_FOUND, "Course not found"
                 ));
-    }
 
+        CourseDetailsResponse response = new CourseDetailsResponse();
+
+        response.setId(course.getId());
+        response.setTitle(course.getTitle());
+        response.setDescription(course.getDescription());
+        response.setLevel(course.getLevel());
+        response.setStatus(course.getStatus());
+
+        response.setInstructorName(course.getInstructor().getFullName());
+
+        response.setTags(
+                course.getTags() == null
+                        ? List.of()
+                        : course.getTags().stream()
+                        .map(Tag::getName)
+                        .toList()
+        );
+
+        List<LessonDetailsResponse> lessons =
+                course.getLessons().stream()
+                        .map(lesson -> {
+                            LessonDetailsResponse lessonResponse =
+                                    new LessonDetailsResponse();
+
+                            lessonResponse.setId(lesson.getId());
+                            lessonResponse.setTitle(lesson.getLessonTitle());
+                            lessonResponse.setContent(lesson.getContent());
+                            lessonResponse.setOrderIndex(lesson.getOrderIndex());
+                            lessonResponse.setDurationMinutes(lesson.getDurationMinutes());
+
+                            return lessonResponse;
+                        })
+                        .toList();
+
+        response.setLessons(lessons);
+
+        return response;
+    }
     // Update Course
     public Course updateCourse(Long id, UpdateCourseRequest request) {
 
@@ -175,7 +336,7 @@ public class CourseService {
                 );
             }
 
-            course.setTags(tags);
+            course.setTags(new HashSet<>(tags));
         }
 
         course.setUpdatedAt(LocalDateTime.now());

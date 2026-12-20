@@ -9,6 +9,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "COURSES")
@@ -49,7 +50,11 @@ public class Course {
             joinColumns = @JoinColumn(name = "COURSE_ID"),
             inverseJoinColumns = @JoinColumn(name = "TAG_ID")
     )
-    private List<Tag> tags;
+    private Set<Tag> tags;
+
+    @OneToMany(mappedBy = "course")
+    @OrderBy("orderIndex ASC")
+    private List<Lesson> lessons;
 
     @Column(name = "CREATED_AT", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
