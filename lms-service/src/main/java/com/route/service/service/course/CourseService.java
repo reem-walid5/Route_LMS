@@ -17,6 +17,7 @@ import com.route.service.repository.CourseRepository;
 import com.route.service.repository.LessonRepository;
 import com.route.service.repository.TagRepository;
 import com.route.service.repository.UserRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -230,6 +231,8 @@ public class CourseService {
 
 
     // Get Course By ID
+
+    @Cacheable(value = "courses" , key = "#id")
     public CourseDetailsResponse getCourseById(Long id) {
 
         Course course = courseRepository.findWithDetailsById(id)
