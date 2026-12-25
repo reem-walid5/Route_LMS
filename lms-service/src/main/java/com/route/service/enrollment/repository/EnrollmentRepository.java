@@ -26,4 +26,14 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment,Long> {
 
     Page<Enrollment> findByCohort_Id(Long cohortId, Pageable pageable);
 
+    boolean existsByStudent_IdAndCohort_IdAndStatus(
+            Long studentId,
+            Long cohortId,
+            EnrollmentStatus status
+    );
+
+    List<Enrollment> findAllByCohort_IdAndStatus(
+            Long cohortId,
+            EnrollmentStatus status
+    );
 }

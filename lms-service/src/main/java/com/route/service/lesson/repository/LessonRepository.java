@@ -18,4 +18,5 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
             Integer orderIndex,
             Long id
     );
+    long countByCourse_Id(Long courseId);
 }
